@@ -134,6 +134,7 @@ public_all_defines = [
     "HITLS_CRYPTO_SCRYPT",
     "HITLS_CRYPTO_HMAC",
     "HITLS_CRYPTO_CMAC_AES",
+    "HITLS_CRYPTO_MD5",
     "HITLS_CRYPTO_SHA1",
     "HITLS_CRYPTO_SHA2",
     "HITLS_CRYPTO_SHA3",
@@ -215,6 +216,7 @@ public_liteos_defines -= [
     "HITLS_CRYPTO_MLDSA",
     "HITLS_CRYPTO_SLH_DSA",
     "HITLS_CRYPTO_XMSS",
+    "HITLS_CRYPTO_MD5",
     "HITLS_CRYPTO_SHA1",
     "HITLS_CRYPTO_SHA2_MB",
     "HITLS_CRYPTO_SHA3",
@@ -362,6 +364,10 @@ if (!defined(ohos_lite)) {
     ohos_source_set("bsl_source") {
         subsystem_name = "thirdparty"
         part_name = "openhitls"
+        # Backward-edge return address protection.
+        if (current_cpu == "arm64") {
+            branch_protector_ret = "pac_ret"
+        }
         # libbsl 源码列表
         sources = openhitls_bsl_sources
         configs = [":bsl_config"]
@@ -379,6 +385,9 @@ if (!defined(ohos_lite)) {
     ohos_shared_library("openhitls_bsl") {
         subsystem_name = "thirdparty"
         part_name = "openhitls"
+        if (current_cpu == "arm64") {
+            branch_protector_ret = "pac_ret"
+        }
         sources = []
         deps = [":bsl_source"]
         innerapi_tags = [
@@ -868,6 +877,10 @@ if (!defined(ohos_lite)) {
     ohos_source_set("crypto_source") {
         subsystem_name = "thirdparty"
         part_name = "openhitls"
+        # Backward-edge return address protection.
+        if (current_cpu == "arm64") {
+            branch_protector_ret = "pac_ret"
+        }
         # crypto 源码列表
         sources = openhitls_libcrypto_build_all_generated_selected_platform_sources
         configs = [
@@ -897,6 +910,9 @@ if (!defined(ohos_lite)) {
     ohos_shared_library("openhitls_crypto") {
         subsystem_name = "thirdparty"
         part_name = "openhitls"
+        if (current_cpu == "arm64") {
+            branch_protector_ret = "pac_ret"
+        }
         sources = []
         deps = [
             ":crypto_source"
@@ -964,6 +980,10 @@ if (!defined(ohos_lite)) {
     ohos_source_set("pki_source") {
         subsystem_name = "thirdparty"
         part_name = "openhitls"
+        # Backward-edge return address protection.
+        if (current_cpu == "arm64") {
+            branch_protector_ret = "pac_ret"
+        }
         # pki 源码目录
         sources = openhitls_pki_sources
         configs = [
@@ -995,6 +1015,9 @@ if (!defined(ohos_lite)) {
     ohos_shared_library("openhitls_pki") {
         subsystem_name = "thirdparty"
         part_name = "openhitls"
+        if (current_cpu == "arm64") {
+            branch_protector_ret = "pac_ret"
+        }
         sources = []
         deps = [
             ":pki_source"
@@ -1202,6 +1225,10 @@ if (!defined(ohos_lite)) {
     ohos_source_set("tls_source") {
         subsystem_name = "thirdparty"
         part_name = "openhitls"
+        # Backward-edge return address protection.
+        if (current_cpu == "arm64") {
+            branch_protector_ret = "pac_ret"
+        }
         # tls 源码目录
         sources = openhitls_tls_sources
         configs = [
@@ -1235,6 +1262,9 @@ if (!defined(ohos_lite)) {
     ohos_shared_library("openhitls_tls") {
         subsystem_name = "thirdparty"
         part_name = "openhitls"
+        if (current_cpu == "arm64") {
+            branch_protector_ret = "pac_ret"
+        }
         sources = []
         deps = [
             ":tls_source"
@@ -1267,6 +1297,10 @@ if (!defined(ohos_lite)) {
     ohos_source_set("auth_source") {
         subsystem_name = "thirdparty"
         part_name = "openhitls"
+        # Backward-edge return address protection.
+        if (current_cpu == "arm64") {
+            branch_protector_ret = "pac_ret"
+        }
         # auth 源码目录
         sources = [
             "auth/privpass_token/src/privpass_token.c",
@@ -1297,6 +1331,9 @@ if (!defined(ohos_lite)) {
     ohos_shared_library("openhitls_auth") {
         subsystem_name = "thirdparty"
         part_name = "openhitls"
+        if (current_cpu == "arm64") {
+            branch_protector_ret = "pac_ret"
+        }
         sources = []
         deps = [
             ":auth_source"
