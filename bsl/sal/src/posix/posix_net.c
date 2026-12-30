@@ -21,6 +21,7 @@
 #include <unistd.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/select.h>  // musl: fd_set lives here, glibc pulls it via sys/socket.h
 #include <sys/un.h>
 #include <arpa/inet.h>
 #include <netdb.h>

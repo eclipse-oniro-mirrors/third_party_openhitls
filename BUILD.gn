@@ -13,6 +13,8 @@
 
 if (defined(ohos_lite)) {
     import("//build/lite/config/component/lite_component.gni")
+    # dual-import: ohos.gni for ohos_static_library (syscap_codec pattern)
+    import("//build/ohos.gni")
 } else {
     import("//build/config/config.gni")
     import("//build/ohos.gni")
@@ -1331,6 +1333,178 @@ if (defined(ohos_lite)) {
         # same label so bundle.json / lite component configs that still reference
         # //third_party/openhitls:openhitls_auth keep resolving, without
         # compiling the auth library.
+        group("openhitls_auth") {
+        }
+
+    # small unified build (linux kernel, lightweight libc, arm32): static
+    # libraries over the platform-generic C sources with a 32-bit TLS1.3 set;
+    # POSIX SAL/DEVRANDOM kept, DES/TDES/encrypted-PEM trimmed, asm excluded.
+    } else if (ohos_kernel_type == "linux") {
+        openhitls_small_defines = public_all_defines
+        openhitls_small_defines += [ "HITLS_THIRTY_TWO_BITS" ]
+        # binlog (bsl/log): failure paths keep lastErr=0 without it
+        openhitls_small_defines += [ "HITLS_BSL_LOG" ]
+        openhitls_small_defines += [ "HITLS_TLS_FEATURE_FLIGHT" ]
+        openhitls_small_defines += [
+            "HITLS_TLS_PROTO_TLS13",
+            "HITLS_TLS_SUITE_CIPHER_AEAD",
+            # suites compiled per-macro in cipher_suite.c; default TLS_AES_128_GCM_SHA256
+            # (2026-11-25 on-board); crypto deps already in public_all_defines
+            "HITLS_TLS_SUITE_AES_128_GCM_SHA256",
+            "HITLS_TLS_SUITE_AES_256_GCM_SHA384",
+            "HITLS_TLS_SUITE_CHACHA20_POLY1305_SHA256",
+            "HITLS_TLS_SUITE_AES_128_CCM_SHA256",
+            # AUTH_PSK: config-check needs an auth mode; small negotiates PSK
+            "HITLS_TLS_SUITE_AUTH_PSK",
+            "HITLS_TLS_SUITE_KX_ECDHE",
+            "HITLS_TLS_AUTH_ECDSA",
+            "HITLS_TLS_FEATURE_SESSION_TICKET",
+            "HITLS_TLS_FEATURE_SESSION_ID",
+            "HITLS_TLS_FEATURE_PSK",
+            "HITLS_TLS_FEATURE_ALPN",
+            "HITLS_TLS_FEATURE_SNI",
+            "HITLS_TLS_FEATURE_SESSION",
+            "HITLS_TLS_CONNECTION",
+        ]
+        openhitls_small_defines -= [
+            "HITLS_CRYPTO_DES",
+            "HITLS_CRYPTO_TDES",
+            "HITLS_CRYPTO_RETAIL_MAC",
+            "HITLS_BSL_PEM_ENCRYPTED",
+            "HITLS_SIXTY_FOUR_BITS",
+        ]
+        # propagate feature macros to consumers (ex mbedtls SSL_SRV_BUILT pattern);
+        # must stay AFTER small_defines mutations — GN copies the value here
+        config("openhitls_public_defines") {
+            defines = openhitls_small_defines
+        }
+        config("openhitls_lite_config") {
+            include_dirs = [ "//third_party/bounds_checking_function/include" ]
+        }
+
+        ohos_static_library("openhitls_bsl") {
+            subsystem_name = "thirdparty"
+            part_name = "openhitls"
+            sources = openhitls_bsl_sources
+            configs = [
+                ":bsl_config",
+                ":openhitls_lite_config",
+            ]
+            public_configs = [
+                ":bsl_public_config",
+                ":openhitls_public_defines",
+            ]
+            defines = openhitls_small_defines
+            cflags = [ "-Wno-int-conversion" ]
+        }
+
+        # crypto set: platform-generic C sources + noasm providers (arm32 has no
+        # asm). sha1/sha2/sha3 base files carry the CRYPT_* API g_mdMethod_* needs
+        # — dropping them broke the hdcd LTO link; aes/chacha20 added.
+        openhitls_crypto_sources_small = openhitls_libcrypto_build_all_generated_linux_c_public_sources
+        openhitls_crypto_sources_small += [
+            "crypto/aes/src/crypt_aes.c",
+            "crypto/aes/src/crypt_aes_sbox.c",
+            "crypto/aes/src/crypt_aes_tbox.c",
+            "crypto/chacha20/src/chacha20block.c",
+            "crypto/bn/src/noasm_bn_bincal.c",
+            "crypto/bn/src/noasm_bn_mont.c",
+            "crypto/curve25519/src/noasm_curve25519_fp51_ops.c",
+            "crypto/ecc/src/noasm_ecp_nistp256.c",
+            "crypto/md5/src/noasm_md5.c",
+            "crypto/modes/src/noasm_aes_cbc.c",
+            "crypto/modes/src/noasm_aes_ccm.c",
+            "crypto/modes/src/noasm_aes_cfb.c",
+            "crypto/modes/src/noasm_aes_ctr.c",
+            "crypto/modes/src/noasm_aes_ecb.c",
+            "crypto/modes/src/noasm_aes_gcm.c",
+            "crypto/modes/src/noasm_aes_xts.c",
+            "crypto/modes/src/noasm_ghash.c",
+            "crypto/modes/src/noasm_poly1305.c",
+            "crypto/modes/src/noasm_sm4_cbc.c",
+            "crypto/modes/src/noasm_sm4_cfb.c",
+            "crypto/modes/src/noasm_sm4_ctr.c",
+            "crypto/modes/src/noasm_sm4_ecb.c",
+            "crypto/modes/src/noasm_sm4_gcm.c",
+            "crypto/modes/src/noasm_sm4_hctr.c",
+            "crypto/modes/src/noasm_sm4_ofb.c",
+            "crypto/modes/src/noasm_sm4_setkey.c",
+            "crypto/modes/src/noasm_sm4_xts.c",
+            "crypto/sha1/src/noasm_sha1.c",
+            "crypto/sha1/src/noasm_sha1_small.c",
+            "crypto/sha2/src/noasm_sha256.c",
+            "crypto/sha2/src/noasm_sha256_small.c",
+            "crypto/sha2/src/noasm_sha512.c",
+            "crypto/sha2/src/noasm_sha512_small.c",
+            "crypto/sha3/src/noasm_sha3.c",
+            "crypto/sm3/src/noasm_sm3.c",
+        ]
+        ohos_static_library("openhitls_crypto") {
+            subsystem_name = "thirdparty"
+            part_name = "openhitls"
+            sources = openhitls_crypto_sources_small
+            configs = [
+                ":bsl_config",
+                ":crypto_config",
+                ":openhitls_lite_config",
+            ]
+            public_configs = [
+                ":crypto_public_config",
+                ":openhitls_public_defines",
+            ]
+            deps = [ ":openhitls_bsl" ]
+            defines = openhitls_small_defines
+            cflags = [ "-Wno-int-conversion" ]
+        }
+
+        ohos_static_library("openhitls_pki") {
+            subsystem_name = "thirdparty"
+            part_name = "openhitls"
+            sources = openhitls_pki_sources
+            configs = [
+                ":bsl_config",
+                ":crypto_config",
+                ":pki_config",
+                ":openhitls_lite_config",
+            ]
+            public_configs = [
+                ":pki_public_config",
+                ":openhitls_public_defines",
+            ]
+            deps = [
+                ":openhitls_bsl",
+                ":openhitls_crypto",
+            ]
+            defines = openhitls_small_defines
+            cflags = [ "-Wno-int-conversion" ]
+        }
+
+        ohos_static_library("openhitls_tls") {
+            subsystem_name = "thirdparty"
+            part_name = "openhitls"
+            sources = openhitls_tls_sources
+            configs = [
+                ":bsl_config",
+                ":crypto_config",
+                ":pki_config",
+                ":tls_config",
+                ":openhitls_lite_config",
+            ]
+            public_configs = [
+                ":tls_public_config",
+                ":openhitls_public_defines",
+            ]
+            deps = [
+                ":openhitls_bsl",
+                ":openhitls_crypto",
+                ":openhitls_pki",
+            ]
+            defines = openhitls_small_defines
+            cflags = [ "-Wno-int-conversion" ]
+        }
+
+        # openhitls_auth not built on small (hdc uses EAL crypto+TLS only);
+        # empty label keeps bundle.json references resolving
         group("openhitls_auth") {
         }
     }
